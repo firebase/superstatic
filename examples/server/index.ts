@@ -19,33 +19,22 @@
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-const crypto = require("crypto");
-const Readable = require("stream").Readable;
+import * as path from "node:path";
 
-module.exports = function (options) {
-  const fn = function (req, pathname) {
-    pathname = decodeURI(pathname);
+import { server as superstaticServer } from "../../src";
 
-    if (!options.store[pathname]) {
-      return Promise.resolve(null);
-    }
-
-    const content = options.store[pathname];
-
-    const stream = new Readable();
-    stream.push(content);
-    stream.push(null);
-
-    const hash = crypto.createHash("md5");
-    hash.update(content);
-
-    return Promise.resolve({
-      modified: options.modified ?? null,
-      stream: stream,
-      size: content.length,
-      etag: hash.digest("hex"),
-    });
-  };
-  fn.store = options.store ?? {};
-  return fn;
+const spec = {
+  port: 3474,
+  config: {
+    public: "./app",
+  },
+  cwd: __dirname,
+  errorPage: path.join(__dirname, "error.html"),
+  compression: true,
+  debug: true,
 };
+
+const app = superstaticServer(spec);
+app.listen(() => {
+  console.log("Superstatic now serving on port 3474 ...");
+});

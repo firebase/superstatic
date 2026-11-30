@@ -49,7 +49,7 @@ describe("explicit middleware configuration", () => {
   });
 
   for (const filename of ["superstatic.json", "firebase.json"]) {
-    it(`does not inherit headers or rewrites from ${filename} with autoConfig disabled`, async () => {
+    it(`does not inherit headers or rewrites from ${filename} with an explicit config`, async () => {
       const fileConfig = {
         headers: [
           { source: "**", headers: [{ key: "X-Autoloaded", value: "yes" }] },
@@ -62,16 +62,13 @@ describe("explicit middleware configuration", () => {
           filename === "firebase.json" ? { hosting: fileConfig } : fileConfig,
         ),
       );
-      const options = {
-        autoConfig: false,
-        fallthrough: false,
-        cwd: directory,
-        config: {
-          public: "public",
-          redirects: [{ source: "/to-index", destination: "/index.html" }],
-        },
+      const config = {
+        public: "public",
+        redirects: [{ source: "/to-index", destination: "/index.html" }],
       };
-      const app = connect().use(superstatic(options));
+      const app = connect().use(
+        superstatic({ fallthrough: false, cwd: directory, config }),
+      );
 
       const response = await request(app)
         .get("/index.html")
@@ -83,6 +80,7 @@ describe("explicit middleware configuration", () => {
         .expect(301)
         .expect("Location", "/index.html");
       await request(app).get("/missing").expect(404);
+      expect(config).not.to.have.property("errorPage");
     });
   }
 });
