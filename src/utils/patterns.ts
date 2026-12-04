@@ -62,7 +62,8 @@ export function configMatcher(
   const glob = config.glob ?? config.source;
   const regex = config.regex;
   if (glob) {
-    return minimatch(path, glob);
+    // Match HTTP URL paths with POSIX semantics regardless of host OS.
+    return minimatch(path, glob, { platform: "linux" });
   }
   if (regex) {
     const pattern = RE2 ? new RE2(regex, "u") : new RegExp(regex, "u");
