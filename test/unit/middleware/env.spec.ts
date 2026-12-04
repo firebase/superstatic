@@ -85,7 +85,7 @@ describe("env", () => {
     await request(app)
       .get("/__/env.js")
       .expect(200)
-      .expect("content-type", "application/javascript; charset=utf-8")
+      .expect("content-type", "text/javascript; charset=utf-8")
       .expect(expectedBody);
   });
 
@@ -173,7 +173,7 @@ describe("env", () => {
     await request(standalone)
       .get("/__/env.js")
       .expect(200)
-      .expect("content-type", "application/javascript; charset=utf-8")
+      .expect("content-type", "text/javascript; charset=utf-8")
       .expect(expectedBody);
   });
 });
