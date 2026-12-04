@@ -59,18 +59,16 @@ function loadConfigFile(
     return filename;
   }
 
-  let configObject: Record<string, unknown> = {};
-  let candidateFiles: string | string[] | undefined = CONFIG_FILE;
+  let candidateFiles: string | string[] = CONFIG_FILE;
 
   if (typeof filename === "string") {
     const parsed = parseJsonObject(filename);
     if (parsed !== undefined) {
-      configObject = parsed;
-    } else {
-      candidateFiles = filename;
+      return parsed;
     }
+    candidateFiles = filename;
   } else if (isPlainObject(filename)) {
-    configObject = filename;
+    return { ...filename };
   } else if (Array.isArray(filename)) {
     candidateFiles = filename;
   }
@@ -97,7 +95,7 @@ function loadConfigFile(
     }
   }
 
-  return { ...config, ...configObject };
+  return config;
 }
 
 /**

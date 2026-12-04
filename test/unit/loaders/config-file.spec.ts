@@ -170,80 +170,28 @@ describe("loading config files", () => {
     expect(config).to.eql({});
   });
 
-  describe("extends the file config with the object passed", () => {
+  describe("automatic config discovery", () => {
     beforeEach(() => {
       process.chdir(TMP_DIR);
     });
 
-    it("superstatic.json", async () => {
-      await fs.writeFile(
-        "superstatic.json",
-        '{"cleanUrls": true, "public": "./"}',
-        "utf-8",
-      );
+    for (const filename of ["superstatic.json", "firebase.json"]) {
+      it(`uses ${filename} only when config is omitted`, async () => {
+        const fileConfig = { public: "default", cleanUrls: true };
+        await fs.writeFile(
+          filename,
+          JSON.stringify(
+            filename === "firebase.json" ? { hosting: fileConfig } : fileConfig,
+          ),
+        );
 
-      const config = loadConfigFile({
-        trailingSlash: false,
-        public: "app",
+        const config = { public: "app" };
+        expect(loadConfigFile()).to.eql(fileConfig);
+        expect(loadConfigFile(config)).to.eql(config).and.not.equal(config);
+        expect(loadConfigFile(JSON.stringify(config))).to.eql(config);
+        expect(loadConfigFile({})).to.eql({});
+        expect(loadConfigFile("{}")).to.eql({});
       });
-
-      expect(config).to.eql({
-        cleanUrls: true,
-        trailingSlash: false,
-        public: "app",
-      });
-    });
-
-    it("firebase.json", async () => {
-      await fs.writeFile(
-        "firebase.json",
-        '{"cleanUrls": true, "public": "./"}',
-        "utf-8",
-      );
-
-      const config = loadConfigFile({
-        trailingSlash: false,
-        public: "app",
-      });
-
-      expect(config).to.eql({
-        cleanUrls: true,
-        trailingSlash: false,
-        public: "app",
-      });
-    });
-
-    it("merges a JSON string config over the default config file", async () => {
-      await fs.writeFile(
-        "superstatic.json",
-        '{"cleanUrls": true, "public": "./"}',
-        "utf-8",
-      );
-
-      const config = loadConfigFile(
-        '{"trailingSlash": false, "public": "app"}',
-      );
-
-      expect(config).to.eql({
-        cleanUrls: true,
-        trailingSlash: false,
-        public: "app",
-      });
-    });
-
-    it("loads default config file when an empty JSON object string is passed", async () => {
-      await fs.writeFile(
-        "superstatic.json",
-        '{"cleanUrls": true, "public": "./"}',
-        "utf-8",
-      );
-
-      const config = loadConfigFile("{}");
-
-      expect(config).to.eql({
-        cleanUrls: true,
-        public: "./",
-      });
-    });
+    }
   });
 });
