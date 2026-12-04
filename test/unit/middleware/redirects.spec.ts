@@ -455,6 +455,135 @@ describe("redirect middleware", () => {
       .get("/blog/this/old/post")
       .expect(301)
       .expect("location", "/new/this/old/post");
+
+    await request(app).get("/blog/").expect(301).expect("location", "/new");
+  });
+
+  it("redirects a splat segment into a non-splat external destination", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              source: "/blog/:post*",
+              destination: "https://blog.myapp.com/:post",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/blog/this/old/post")
+      .expect(301)
+      .expect("location", "https://blog.myapp.com/this/old/post");
+
+    await request(app).get("/blog/").expect(404);
+  });
+
+  it("redirects a one-or-more repeating segment", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              source: "/blog/:post+",
+              destination: "/new/:post+",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/blog/this/old/post")
+      .expect(301)
+      .expect("location", "/new/this/old/post");
+
+    await request(app).get("/blog/").expect(404);
+  });
+
+  it("redirects using a bare wildcard alongside a named capture", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              source: "/old/*/item/:id",
+              destination: "/new/:id",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/old/any/nested/item/42")
+      .expect(301)
+      .expect("location", "/new/42");
+  });
+
+  it("redirects to an external URL with an explicit port and captures", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              source: "/old/:id",
+              destination: "https://example.com:8080/:id",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/old/42")
+      .expect(301)
+      .expect("location", "https://example.com:8080/42");
+  });
+
+  it("skips a regex capture redirect when the request path does not match", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              regex: "^/old/(.+)$",
+              destination: "/new/:1",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app).get("/other/path").expect(404);
+  });
+
+  it("preserves encoded and raw percent query params in captured destinations", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              source: "/captured/:foo",
+              destination: "/:foo/bar?filter=a%26b&discount=50%",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/captured/wat?extra=1")
+      .expect(301)
+      .expect("Location", "/wat/bar?filter=a%26b&discount=50%&extra=1");
   });
 
   it("redirects using segments in the url path with a 302", async () => {
