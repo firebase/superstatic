@@ -135,6 +135,49 @@ describe("patterns", () => {
         patterns.configMatcher("/foo", { glob: "", source: "", regex: "" }),
       ).to.equal(false);
     });
+
+    it("uses POSIX URL matching even when minimatch defaults to win32", () => {
+      const baseRequire = originalCreateRequire(__filename);
+      const patternsPath = baseRequire.resolve("../../../src/utils/patterns");
+      const minimatchPath = baseRequire.resolve("minimatch");
+      const prevPlatform = process.env.__MINIMATCH_TESTING_PLATFORM__;
+
+      process.env.__MINIMATCH_TESTING_PLATFORM__ = "win32";
+      delete require.cache[minimatchPath];
+      delete require.cache[patternsPath];
+
+      try {
+        const winPatterns = baseRequire(patternsPath) as PatternsModule;
+
+        // Leading "//" is collapsed like a URL path, not treated as a Windows UNC root.
+        expect(
+          winPatterns.configMatcher("//foo/bar", { glob: "/foo/bar" }),
+        ).to.equal(true);
+        // Backslashes in a URL path are not treated as path separators.
+        expect(
+          winPatterns.configMatcher("/foo\\bar", { glob: "/foo/bar" }),
+        ).to.equal(false);
+        // UNC host/share case-insensitivity and long UNC aliases do not apply to URLs.
+        expect(
+          winPatterns.configMatcher("//host/share/file", {
+            glob: "//HOST/SHARE/file",
+          }),
+        ).to.equal(false);
+        expect(
+          winPatterns.configMatcher("//?/UNC/host/share/a", {
+            glob: "//host/share/a",
+          }),
+        ).to.equal(false);
+      } finally {
+        if (prevPlatform === undefined) {
+          delete process.env.__MINIMATCH_TESTING_PLATFORM__;
+        } else {
+          process.env.__MINIMATCH_TESTING_PLATFORM__ = prevPlatform;
+        }
+        delete require.cache[minimatchPath];
+        delete require.cache[patternsPath];
+      }
+    });
   });
 
   describe("createRaw", () => {
