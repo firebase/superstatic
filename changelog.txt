@@ -1,1 +1,3 @@
 - *Breaking:* The `env` middleware no longer calls `next()` after serving `/__/env.json` or `/__/env.js`.
+- *Breaking:* Updated `mime-types` to v3; JavaScript files (`.js`, `.mjs`, `/__/env.js`) are now served as `text/javascript; charset=utf-8` (RFC 9239) instead of `application/javascript; charset=utf-8`, and `mime-db` v1.54+ updates several MIME mappings and marks `application/octet-stream` compressible.
+
