@@ -393,7 +393,7 @@ describe("Responder", () => {
         .get("/app.js")
         .expect(201)
         .expect("console.log(1)")
-        .expect("content-type", "application/javascript; charset=utf-8");
+        .expect("content-type", "text/javascript; charset=utf-8");
 
       expect(handleResult).to.equal(true);
       expect(compressor).to.have.callCount(1);
