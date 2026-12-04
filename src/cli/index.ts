@@ -107,25 +107,41 @@ export function createCli(cliOptions: CreateCliOptions = {}): Command {
     .description("start server")
     .action((folder: string | undefined, options: ServeOptions) => {
       return new Promise<void>((resolve) => {
+        const trimmedPort = options.port?.trim();
         const parsedPort =
-          options.port !== undefined ? Number(options.port) : undefined;
+          trimmedPort !== undefined && trimmedPort !== ""
+            ? Number(trimmedPort)
+            : undefined;
         const isValidPort =
-          parsedPort !== undefined && !Number.isNaN(parsedPort);
+          parsedPort !== undefined &&
+          Number.isInteger(parsedPort) &&
+          parsedPort >= 0 &&
+          parsedPort <= 65535;
+        const port = isValidPort ? parsedPort : Number(PORT);
         const baseCwd = cliOptions.cwd ?? process.cwd();
         const app = serverFactory({
           cwd: path.join(baseCwd, folder ?? ""),
           config: options.config,
-          port: isValidPort ? parsedPort : Number(PORT),
+          port,
           hostname: options.hostname,
           compression: options.compression,
           gzip: options.gzip,
           debug: options.debug,
           env: env,
         });
-        app.listen(() => resolve());
-        console.log(
-          `Superstatic started.\nVisit http://${options.hostname ?? HOSTNAME}:${isValidPort ? parsedPort : PORT} to view your app.`,
-        );
+        let httpServer: ReturnType<typeof app.listen> | undefined = undefined;
+        httpServer = app.listen(() => {
+          const address =
+            typeof httpServer?.address === "function"
+              ? httpServer.address()
+              : null;
+          const actualPort =
+            address && typeof address === "object" ? address.port : port;
+          console.log(
+            `Superstatic started.\nVisit http://${options.hostname ?? HOSTNAME}:${actualPort} to view your app.`,
+          );
+          resolve();
+        });
       });
     });
 

@@ -156,21 +156,70 @@ describe("cli", () => {
       );
     });
 
-    it("falls back to default port when --port is not a number", async () => {
-      const { calls, serverFactory } = createStubServerFactory();
+    it("falls back to default port for invalid --port values", async () => {
+      for (const invalidPort of ["not-a-port", "-1", "70000", "3.14", ""]) {
+        logStub.resetHistory();
+        const { calls, serverFactory } = createStubServerFactory();
+        const program = createCli({
+          serverFactory,
+          cwd: "/tmp/superstatic-cli-port",
+          env: undefined,
+        });
+
+        await program.parseAsync([
+          "node",
+          "superstatic",
+          "--port",
+          invalidPort,
+        ]);
+
+        expect(calls).to.have.lengthOf(1);
+        expect(calls[0].port, `port "${invalidPort}"`).to.equal(3474);
+        expect(
+          logStub.calledWith(
+            "Superstatic started.\nVisit http://localhost:3474 to view your app.",
+          ),
+        ).to.equal(true);
+      }
+    });
+
+    it("logs startup message only after the server begins listening", async () => {
+      let listenCallback: (() => void) | undefined;
+      const serverFactory: typeof server = () => {
+        return {
+          listen: (done?: () => void) => {
+            listenCallback = done;
+            return {
+              address: () => ({
+                port: 4321,
+                address: "127.0.0.1",
+                family: "IPv4",
+              }),
+            } as unknown as http.Server;
+          },
+        } as unknown as server.SuperstaticServer;
+      };
       const program = createCli({
         serverFactory,
-        cwd: "/tmp/superstatic-cli-port",
+        cwd: "/tmp/superstatic-cli-listen",
         env: undefined,
       });
 
-      await program.parseAsync(["node", "superstatic", "--port", "not-a-port"]);
+      const parsePromise = program.parseAsync([
+        "node",
+        "superstatic",
+        "-p",
+        "0",
+      ]);
+      expect(logStub.called).to.equal(false);
+      expect(listenCallback).to.be.a("function");
 
-      expect(calls).to.have.lengthOf(1);
-      expect(calls[0].port).to.equal(3474);
+      listenCallback!();
+      await parsePromise;
+
       expect(
         logStub.calledWith(
-          "Superstatic started.\nVisit http://localhost:3474 to view your app.",
+          "Superstatic started.\nVisit http://localhost:4321 to view your app.",
         ),
       ).to.equal(true);
     });
@@ -286,6 +335,12 @@ describe("cli", () => {
         const address = httpServer!.address();
         expect(address).to.be.an("object");
         const port = (address as { port: number }).port;
+        expect(port).to.be.greaterThan(0);
+        expect(
+          logStub.calledWith(
+            `Superstatic started.\nVisit http://127.0.0.1:${port} to view your app.`,
+          ),
+        ).to.equal(true);
 
         const body = await new Promise<string>((resolve, reject) => {
           http
