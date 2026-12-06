@@ -30,7 +30,7 @@
     "templates"
   ],
   "engines": {
-    "node": "22 || 24 || 26"
+    "node": "^22.12.0 || 24 || 26"
   },
   "repository": {
     "type": "git",
@@ -53,14 +53,15 @@
     "hashbang"
   ],
   "dependencies": {
+    "@types/connect": "^3.4.35",
     "basic-auth-connect": "^1.1.0",
-    "commander": "^10.0.0",
+    "commander": "^15.1.0",
     "compression": "^1.7.0",
     "connect": "^3.7.0",
     "destroy": "^1.0.4",
     "is-url": "^1.2.2",
-    "mime-types": "^2.1.35",
-    "minimatch": "^6.1.6",
+    "mime-types": "^3.0.2",
+    "minimatch": "^11.0.10",
     "morgan": "^1.8.2",
     "on-finished": "^2.2.0",
     "on-headers": "^1.0.0",
@@ -75,12 +76,19 @@
     "@eslint/js": "^10.0.1",
     "@types/chai": "^5.2.0",
     "@types/chai-as-promised": "^8.0.2",
-    "@types/connect": "^3.4.35",
-    "@types/mime-types": "^2.1.1",
+    "@types/compression": "^1.8.1",
+    "@types/concat-stream": "^2.0.3",
+    "@types/destroy": "^1.0.3",
+    "@types/is-url": "^1.2.32",
+    "@types/mime-types": "^3.0.1",
     "@types/mocha": "^10.0.0",
+    "@types/morgan": "^1.9.10",
     "@types/node": "^26.1.1",
+    "@types/on-finished": "^2.3.5",
+    "@types/on-headers": "^1.0.4",
     "@types/sinon": "^22.0.0",
     "@types/sinon-chai": "^4.0.0",
+    "@types/std-mocks": "^1.0.4",
     "@types/supertest": "^7.2.1",
     "chai": "^6.2.2",
     "chai-as-promised": "^8.0.2",
@@ -91,7 +99,7 @@
     "eslint-plugin-jsdoc": "^64.0.2",
     "eslint-plugin-prettier": "^5.5.6",
     "globals": "^17.7.0",
-    "mocha": "^11.7.2",
+    "mocha": "^12.0.3",
     "nyc": "^18.0.0",
     "prettier": "^3.9.4",
     "rimraf": "^6.0.1",
@@ -105,8 +113,7 @@
     "typescript-eslint": "^8.63.0"
   },
   "overrides": {
-    "diff": "8.0.4",
-    "serialize-javascript": "7.0.7"
+    "diff": "8.0.4"
   },
   "allowScripts": {
     "re2@1.26.1": true
