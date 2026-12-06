@@ -119,7 +119,16 @@ class Redirect {
       }
 
       try {
-        const dest = decodeURIComponent(this.compileDestination(params));
+        const compiled = this.compileDestination(params);
+        // Captures are percent-encoded by compile(). Decode only the path
+        // (formatDestination re-encodes it); keep the query encoded so a
+        // captured "&" or "=" cannot add query parameters.
+        const qIndex = compiled.indexOf("?");
+        const dest =
+          qIndex >= 0
+            ? decodeURIComponent(compiled.slice(0, qIndex)) +
+              compiled.slice(qIndex)
+            : decodeURIComponent(compiled);
         return {
           type: this.type,
           destination: formatDestination(dest, qs),

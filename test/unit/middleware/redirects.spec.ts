@@ -356,6 +356,31 @@ describe("redirect middleware", () => {
       .expect("location", "/index.html?u=Ryan");
   });
 
+  it("percent-encodes captures used as query values", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              regex: "/find/(.+)",
+              destination: "/search?q=:1",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/find/a&admin=1")
+      .expect(301)
+      .expect("location", "/search?q=a%26admin%3D1");
+    await request(app)
+      .get("/find/%E4%B8%AD")
+      .expect(301)
+      .expect("location", "/search?q=%E4%B8%AD");
+  });
+
   it("redirects using glob segments in query parameters", async () => {
     const app = connect()
       .use(superstaticSetup)
