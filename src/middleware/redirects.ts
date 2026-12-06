@@ -90,7 +90,11 @@ function captureNames(glob?: string, regex?: string): Set<string> {
     }
   } else if (glob) {
     const keys: pathToRegexp.Key[] = [];
-    pathToRegexp(glob, keys);
+    try {
+      pathToRegexp(glob, keys);
+    } catch {
+      // An invalid glob captures nothing.
+    }
     for (const key of keys) {
       names.add(String(key.name));
     }
@@ -107,6 +111,8 @@ class Redirect {
   private readonly engine?: "glob" | "pattern";
   private readonly capture?: RegExp;
   private readonly compileDestination?: pathToRegexp.PathFunction;
+  // Query-value parameters, compiled under alias names: [alias, capture].
+  private readonly queryParams: [string, string][] = [];
 
   constructor(redir: RedirectConfig) {
     this.type = redir.type ?? 301;
@@ -126,10 +132,14 @@ class Redirect {
       const names = captureNames(this.glob, this.regex);
       const query = destination
         .slice(qIndex)
-        .replace(/=:(\w+)/g, (param: string, name: string) => {
+        .replace(/=:(\w+)/g, (_param: string, name: string) => {
           if (names.has(name)) {
             shouldCompile = true;
-            return param;
+            // An alias lets a capture be serialized as a single value here
+            // even if the path uses the same name as a repeated segment.
+            const alias = `superstaticQuery${this.queryParams.length}`;
+            this.queryParams.push([alias, name]);
+            return `=:${alias}`;
           }
           return `=\\:${name}`;
         });
@@ -167,6 +177,11 @@ class Redirect {
         if (match.groups) {
           Object.assign(params, match.groups);
         }
+      }
+
+      for (const [alias, name] of this.queryParams) {
+        const value = params[name];
+        params[alias] = Array.isArray(value) ? value.join("/") : value;
       }
 
       try {

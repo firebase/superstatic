@@ -411,6 +411,36 @@ describe("redirect middleware", () => {
       .expect("location", "/new?mode=:raw");
   });
 
+  it("serializes glob splat captures as a single query value", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              source: "/blog/:post*",
+              destination: "/search?post=:post",
+              type: 301,
+            },
+            {
+              source: "/docs/:page*",
+              destination: "/v2/:page*?from=:page",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/blog/this/old/post")
+      .expect(301)
+      .expect("location", "/search?post=this%2Fold%2Fpost");
+    await request(app)
+      .get("/docs/a/b")
+      .expect(301)
+      .expect("location", "/v2/a/b?from=a%2Fb");
+  });
+
   it("redirects using glob segments in query parameters", async () => {
     const app = connect()
       .use(superstaticSetup)
