@@ -381,6 +381,36 @@ describe("redirect middleware", () => {
       .expect("location", "/search?q=%E4%B8%AD");
   });
 
+  it("keeps query values that are not captures as literal text", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              regex: "/user/(\\w+)",
+              destination: "/x?u=:1&port=:8080",
+              type: 301,
+            },
+            {
+              source: "/old",
+              destination: "/new?mode=:raw",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/user/Ryan")
+      .expect(301)
+      .expect("location", "/x?u=Ryan&port=:8080");
+    await request(app)
+      .get("/old")
+      .expect(301)
+      .expect("location", "/new?mode=:raw");
+  });
+
   it("redirects using glob segments in query parameters", async () => {
     const app = connect()
       .use(superstaticSetup)
