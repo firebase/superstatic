@@ -335,6 +335,133 @@ describe("redirect middleware", () => {
       .expect("location", "/bar");
   });
 
+  it("redirects using regexp captures in query parameters", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              regex: "/(\\w+)",
+              destination: "/index.html?u=:1",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/Ryan")
+      .expect(301)
+      .expect("location", "/index.html?u=Ryan");
+  });
+
+  it("percent-encodes captures used as query values", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              regex: "/find/(.+)",
+              destination: "/search?q=:1",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/find/a&admin=1")
+      .expect(301)
+      .expect("location", "/search?q=a%26admin%3D1");
+    await request(app)
+      .get("/find/%E4%B8%AD")
+      .expect(301)
+      .expect("location", "/search?q=%E4%B8%AD");
+  });
+
+  it("keeps query values that are not captures as literal text", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              regex: "/user/(\\w+)",
+              destination: "/x?u=:1&port=:8080",
+              type: 301,
+            },
+            {
+              source: "/old",
+              destination: "/new?mode=:raw",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/user/Ryan")
+      .expect(301)
+      .expect("location", "/x?u=Ryan&port=:8080");
+    await request(app)
+      .get("/old")
+      .expect(301)
+      .expect("location", "/new?mode=:raw");
+  });
+
+  it("serializes glob splat captures as a single query value", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              source: "/blog/:post*",
+              destination: "/search?post=:post",
+              type: 301,
+            },
+            {
+              source: "/docs/:page*",
+              destination: "/v2/:page*?from=:page",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/blog/this/old/post")
+      .expect(301)
+      .expect("location", "/search?post=this%2Fold%2Fpost");
+    await request(app)
+      .get("/docs/a/b")
+      .expect(301)
+      .expect("location", "/v2/a/b?from=a%2Fb");
+  });
+
+  it("redirects using glob segments in query parameters", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              source: "/users/:name",
+              destination: "/profile?user=:name&tab=info",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/users/ryan?ref=home")
+      .expect(301)
+      .expect("location", "/profile?user=ryan&tab=info&ref=home");
+  });
+
   it("redirects using regexp captures across path segments", async () => {
     const app = connect()
       .use(superstaticSetup)

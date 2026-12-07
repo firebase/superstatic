@@ -66,6 +66,42 @@ function formatDestination(dest: string, qs: string): string {
     : encodedPath;
 }
 
+/**
+ * Returns the parameter names a redirect source can capture: glob segment
+ * names, or regex group indexes and named groups.
+ * @param glob glob source of the redirect, if any.
+ * @param regex regex source of the redirect, if any.
+ * @returns the capture names usable in the destination.
+ */
+function captureNames(glob?: string, regex?: string): Set<string> {
+  const names = new Set<string>();
+  if (regex) {
+    try {
+      // The empty alternative always matches, exposing every group.
+      const match = patterns.createRaw(`(?:${regex})|`).exec("");
+      for (let i = 0; match && i < match.length; i++) {
+        names.add(i.toString());
+      }
+      for (const name of Object.keys(match?.groups ?? {})) {
+        names.add(name);
+      }
+    } catch {
+      // An invalid regex captures nothing.
+    }
+  } else if (glob) {
+    const keys: pathToRegexp.Key[] = [];
+    try {
+      pathToRegexp(glob, keys);
+    } catch {
+      // An invalid glob captures nothing.
+    }
+    for (const key of keys) {
+      names.add(String(key.name));
+    }
+  }
+  return names;
+}
+
 class Redirect {
   private readonly type: number;
   private readonly glob?: string;
@@ -75,6 +111,8 @@ class Redirect {
   private readonly engine?: "glob" | "pattern";
   private readonly capture?: RegExp;
   private readonly compileDestination?: pathToRegexp.PathFunction;
+  // Query-value parameters, compiled under alias names: [alias, capture].
+  private readonly queryParams: [string, string][] = [];
 
   constructor(redir: RedirectConfig) {
     this.type = redir.type ?? 301;
@@ -83,7 +121,32 @@ class Redirect {
     this.regex = redir.regex;
     this.destination = redir.destination;
 
-    if (/(?:^|\/):/.test(this.destination)) {
+    // Compile the destination when a capture is referenced at the start of a
+    // path segment ("/:1") or as a query value ("?u=:1"). In the query, only
+    // names that the source actually captures are treated as parameters;
+    // other ":name" values (e.g. "?port=:8080") are kept as literal text.
+    let destination = this.destination;
+    let shouldCompile = /(?:^|\/):/.test(destination);
+    const qIndex = destination.indexOf("?");
+    if (qIndex >= 0 && /=:\w/.test(destination.slice(qIndex))) {
+      const names = captureNames(this.glob, this.regex);
+      const query = destination
+        .slice(qIndex)
+        .replace(/=:(\w+)/g, (_param: string, name: string) => {
+          if (names.has(name)) {
+            shouldCompile = true;
+            // An alias lets a capture be serialized as a single value here
+            // even if the path uses the same name as a repeated segment.
+            const alias = `superstaticQuery${this.queryParams.length}`;
+            this.queryParams.push([alias, name]);
+            return `=:${alias}`;
+          }
+          return `=\\:${name}`;
+        });
+      destination = destination.slice(0, qIndex) + query;
+    }
+
+    if (shouldCompile) {
       if (this.glob) {
         this.engine = "glob";
         this.capture = pathToRegexp(this.glob, this.captureKeys);
@@ -92,7 +155,7 @@ class Redirect {
         this.engine = "pattern";
         this.capture = patterns.createRaw(this.regex);
       }
-      this.compileDestination = pathToRegexp.compile(this.destination);
+      this.compileDestination = pathToRegexp.compile(destination);
     }
   }
 
@@ -116,8 +179,22 @@ class Redirect {
         }
       }
 
+      for (const [alias, name] of this.queryParams) {
+        const value = params[name];
+        params[alias] = Array.isArray(value) ? value.join("/") : value;
+      }
+
       try {
-        const dest = decodeURIComponent(this.compileDestination(params));
+        const compiled = this.compileDestination(params);
+        // Captures are percent-encoded by compile(). Decode only the path
+        // (formatDestination re-encodes it); keep the query encoded so a
+        // captured "&" or "=" cannot add query parameters.
+        const qIndex = compiled.indexOf("?");
+        const dest =
+          qIndex >= 0
+            ? decodeURIComponent(compiled.slice(0, qIndex)) +
+              compiled.slice(qIndex)
+            : decodeURIComponent(compiled);
         return {
           type: this.type,
           destination: formatDestination(dest, qs),
