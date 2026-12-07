@@ -25,10 +25,14 @@ import {
 } from "connect";
 import isUrl from "is-url";
 import { ServerResponse } from "node:http";
-import pathToRegexp from "path-to-regexp";
-
 import { Configuration, Redirect as RedirectConfig } from "../config";
 import { MiddlewareOptions } from "../options";
+import {
+  createPathCompiler,
+  createPathMatcher,
+  PathCompiler,
+  PathMatcher,
+} from "../utils/path-pattern";
 import { slasher } from "../utils/pathutils";
 import * as patterns from "../utils/patterns";
 
@@ -71,10 +75,9 @@ class Redirect {
   private readonly glob?: string;
   private readonly regex?: string;
   private readonly destination: string;
-  private readonly captureKeys: pathToRegexp.Key[] = [];
-  private readonly engine?: "glob" | "pattern";
-  private readonly capture?: RegExp;
-  private readonly compileDestination?: pathToRegexp.PathFunction;
+  private readonly matchGlob?: PathMatcher;
+  private readonly captureRegex?: RegExp;
+  private readonly compileDestination?: PathCompiler;
 
   constructor(redir: RedirectConfig) {
     this.type = redir.type ?? 301;
@@ -84,40 +87,20 @@ class Redirect {
     this.destination = redir.destination;
 
     if (/(?:^|\/):/.test(this.destination)) {
-      if (this.glob) {
-        this.engine = "glob";
-        this.capture = pathToRegexp(this.glob, this.captureKeys);
-      }
       if (this.regex) {
-        this.engine = "pattern";
-        this.capture = patterns.createRaw(this.regex);
+        this.captureRegex = patterns.createRaw(this.regex);
+      } else if (this.glob) {
+        this.matchGlob = createPathMatcher(this.glob);
       }
-      this.compileDestination = pathToRegexp.compile(this.destination);
+      this.compileDestination = createPathCompiler(this.destination);
     }
   }
 
   test(pathname: string, qs = ""): RedirectResult | undefined {
-    const match = this.capture?.exec(pathname);
-    if (match && this.compileDestination) {
-      const params: Record<string, string | string[] | undefined> = {};
-      if (this.engine === "glob") {
-        for (let i = 0; i < this.captureKeys.length; i++) {
-          const rawMatch = match[i + 1];
-          params[this.captureKeys[i].name] = rawMatch?.includes("/")
-            ? rawMatch.split("/")
-            : rawMatch;
-        }
-      } else {
-        for (let j = 0; j < match.length; j++) {
-          params[j.toString()] = match[j];
-        }
-        if (match.groups) {
-          Object.assign(params, match.groups);
-        }
-      }
-
+    const params = this.extractParams(pathname);
+    if (params && this.compileDestination) {
       try {
-        const dest = decodeURIComponent(this.compileDestination(params));
+        const dest = this.compileDestination(params);
         return {
           type: this.type,
           destination: formatDestination(dest, qs),
@@ -130,6 +113,29 @@ class Redirect {
         type: this.type,
         destination: formatDestination(this.destination, qs),
       };
+    }
+    return undefined;
+  }
+
+  private extractParams(
+    pathname: string,
+  ): Record<string, string | undefined> | undefined {
+    if (this.captureRegex) {
+      const match = this.captureRegex.exec(pathname);
+      if (!match) {
+        return undefined;
+      }
+      const params = Object.create(null) as Record<string, string | undefined>;
+      for (let j = 0; j < match.length; j++) {
+        params[j.toString()] = match[j];
+      }
+      if (match.groups) {
+        Object.assign(params, match.groups);
+      }
+      return params;
+    }
+    if (this.matchGlob) {
+      return this.matchGlob(pathname);
     }
     return undefined;
   }

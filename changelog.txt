@@ -1,3 +1,4 @@
 - *Breaking:* The `env` middleware no longer calls `next()` after serving `/__/env.json` or `/__/env.js`.
 - *Breaking:* Updated `mime-types` to v3; JavaScript files (`.js`, `.mjs`, `/__/env.js`) are now served as `text/javascript; charset=utf-8` (RFC 9239) instead of `application/javascript; charset=utf-8`, and `mime-db` v1.54+ updates several MIME mappings and marks `application/octet-stream` compressible.
+- *Breaking:* Replaced `path-to-regexp` v1 with a built-in linear-time redirect path matcher and compiler. Undocumented inline regular expressions inside `redirects[].source` (e.g. `/:id(\d+)`) are no longer supported (use `redirects[].regex` instead), and ambiguous multi-parameter segments separated by non-`.` characters (e.g. `/:a-:b`) now match non-greedily from left to right.
 
