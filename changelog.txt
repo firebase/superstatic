@@ -14,7 +14,7 @@
 ### Fixes & Improvements
 
 - **Full TypeScript migration (#610, #612, #619, #625):** Converted all remaining source modules, tests, and examples to strict TypeScript (`allowJs: false`), emitted complete `.d.ts` declarations across the package, and promoted `@types/connect` to `dependencies` for downstream TypeScript consumers.
-- **CLI improvements (#625, #627):** Forwarded the `--gzip` flag to the server, validated `--port` values (`0–65535`) with fallback to `3474`, delayed the startup log until the server is listening so the actual bound port is printed (e.g., with `--port 0`), and filtered `.env.json` to primitive values coerced to strings.
+- **CLI improvements (#625, #627):** Forwarded the `--gzip` flag to the server, validated `--port` values (`0-65535`) with fallback to `3474`, delayed the startup log until the server is listening so the actual bound port is printed (e.g., with `--port 0`), and filtered `.env.json` to primitive values coerced to strings.
 - **Middleware & responder hardening (#610, #619, #625):**
   - Propagated `next(err)` errors in `activator` and both `next(err)` and async rejections in `Responder.handleMiddleware`; checked `res.headersSent` and cleared stale headers on 500 responses in `Responder.handleError`.
   - Fixed `protect` middleware to split credentials on the first `:` only (supporting passwords containing `:` without leaking them into the `WWW-Authenticate` realm) and to return `401` when credentials lack a `:`.
