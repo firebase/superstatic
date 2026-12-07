@@ -1,4 +1,28 @@
-- *Breaking:* The `env` middleware no longer calls `next()` after serving `/__/env.json` or `/__/env.js`.
-- *Breaking:* Updated `mime-types` to v3; JavaScript files (`.js`, `.mjs`, `/__/env.js`) are now served as `text/javascript; charset=utf-8` (RFC 9239) instead of `application/javascript; charset=utf-8`, and `mime-db` v1.54+ updates several MIME mappings and marks `application/octet-stream` compressible.
-- *Breaking:* Replaced `path-to-regexp` v1 with a built-in linear-time redirect path matcher and compiler. Undocumented inline regular expressions inside `redirects[].source` (e.g. `/:id(\d+)`) are no longer supported (use `redirects[].regex` instead), and ambiguous multi-parameter segments separated by non-`.` characters (e.g. `/:a-:b`) now match non-greedily from left to right.
+### Breaking Changes
 
+- **Explicit `config` objects and JSON strings are now treated as complete (#593):** Passing a configuration object or JSON object string via `options.config` no longer automatically loads and merges `superstatic.json` or `firebase.json` from disk. Supplied objects are also shallow-copied rather than mutated with defaults. Omitting `config` still discovers `superstatic.json` and `firebase.json`, and passing a file path or array of filenames still loads from disk. If you want to override values from a config file, read and merge it before passing the object to Superstatic.
+- **Replaced `path-to-regexp` v1 with a built-in linear-time redirect matcher and compiler (#632):** Removes the `path-to-regexp` dependency and eliminates ReDoS backtracking classes while preserving Firebase Hosting redirect syntax (`:name`, `:1`, `:name?`, `:name*`, `:name+`, `*`, external URLs, and query strings). Undocumented inline regular expressions inside `redirects[].source` (e.g. `/:id(\d+)`) are no longer supported (use `redirects[].regex` instead), and ambiguous multi-parameter segments separated by non-`.` characters (e.g. `/:a-:b`) now match non-greedily from left to right.
+- **Upgraded `minimatch` from v6 to v11 (`^11.0.10`) and enforced POSIX URL matching (#631):** Glob matching now runs with `{ platform: "linux" }` so HTTP URL paths behave consistently across operating systems (on Windows, backslashes are no longer treated as path separators and leading `//` is collapsed like a URL path rather than a UNC root). `minimatch` v11 also resolves ReDoS advisories and introduces minor glob edge-case changes (for example, trailing-slash empty path segments like `a/b/` no longer match `a/b/?(x)` or `a/b/*(x)`).
+- **Upgraded `mime-types` from v2 to v3 (`^3.0.2`) (#584):** JavaScript files (`.js`, `.mjs`, `/__/env.js`) are now served as `text/javascript; charset=utf-8` (RFC 9239) instead of `application/javascript; charset=utf-8`, and `mime-db` v1.54+ updates several MIME mappings and marks `application/octet-stream` compressible.
+- **Node.js 22 minimum version raised to `22.12.0` (#627):** Updated `engines.node` from `22 || 24 || 26` to `^22.12.0 || 24 || 26` to support Commander v15's ESM-only package via Node's `require(esm)`.
+- **Upgraded `commander` from v10 to v15 (`^15.1.0`) (#627):** The CLI now enforces stricter argument parsing from Commander v13+, rejecting excess positional arguments instead of ignoring them.
+- **`env` middleware no longer calls `next()` after serving `/__/env.json` or `/__/env.js` (#610):** Once an environment endpoint is served, the middleware returns early instead of continuing through downstream middleware.
+- **Stricter stack/middleware validation and TypeScript types (#610, #619, #625):**
+  - Passing an unknown `stack` name or middleware name now throws a `TypeError` immediately instead of failing later during request handling.
+  - `MiddlewareOptions.env` is now typed as `Record<string, string>` (removing the unsupported `string` union), and `Rewrite`, `Redirect`, and `Header` are now union types requiring at least one matcher (`source`, `glob`, or `regex`).
+
+### Fixes & Improvements
+
+- **Full TypeScript migration (#610, #612, #619, #625):** Converted all remaining source modules, tests, and examples to strict TypeScript (`allowJs: false`), emitted complete `.d.ts` declarations across the package, and promoted `@types/connect` to `dependencies` for downstream TypeScript consumers.
+- **CLI improvements (#625, #627):** Forwarded the `--gzip` flag to the server, validated `--port` values (`0–65535`) with fallback to `3474`, delayed the startup log until the server is listening so the actual bound port is printed (e.g., with `--port 0`), and filtered `.env.json` to primitive values coerced to strings.
+- **Middleware & responder hardening (#610, #619, #625):**
+  - Propagated `next(err)` errors in `activator` and both `next(err)` and async rejections in `Responder.handleMiddleware`; checked `res.headersSent` and cleared stale headers on 500 responses in `Responder.handleError`.
+  - Fixed `protect` middleware to split credentials on the first `:` only (supporting passwords containing `:` without leaking them into the `WWW-Authenticate` realm) and to return `401` when credentials lack a `:`.
+  - Fixed `redirects` middleware so query strings containing `%` are preserved without throwing `URIError`, and non-array `redirects` configs forward errors to `next(err)` instead of throwing synchronously.
+  - Fixed `env` middleware to respond directly when mounted standalone without Superstatic's responder.
+  - Replaced deprecated `url.parse()` calls across `files`, `headers`, and `rewrites` middlewares.
+- **Provider & i18n fixes (#610, #625):**
+  - Fixed `fs` provider ETag cache invalidation to compare numeric `mtime` timestamps instead of `Date` object references.
+  - Fixed `memory` provider to calculate `size` using UTF-8 `Buffer.byteLength` and handle malformed URI paths gracefully.
+  - Fixed `i18n` `Accept-Language` header parsing to strip quality factors (`;q=...`) and surrounding whitespace.
+- **Security & dependency updates (#584, #602, #604, #606, #608, #627, #630, #631, #632):** Resolved `npm audit` vulnerabilities (including `minimatch`, `cross-spawn`, and `serialize-javascript`), removed `path-to-regexp`, and updated `commander`, `mime-types`, `minimatch`, `mocha`, `qs`, `undici`, and `@types/*` packages.
