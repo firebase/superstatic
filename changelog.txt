@@ -1,0 +1,1 @@
+- Fixed redirects double-encoding percent-encoded reserved characters (e.g. `%40`, `%2F`) captured from the request path (#622).

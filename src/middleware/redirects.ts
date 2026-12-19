@@ -51,11 +51,19 @@ function formatExternalUrl(u: string): string {
   return isUrl(cleaned) ? cleaned : u;
 }
 
+// Valid %XX escapes in the destination path are kept as they are. Captured
+// path segments come from decodeURI, which leaves reserved escapes such as
+// %40 or %2F encoded, so running encodeURI over them again would turn %40
+// into %2540. Everything else still goes through encodeURI.
+function encodeDestinationPath(path: string): string {
+  return path.replace(/[^%]+|%(?![0-9A-Fa-f]{2})/g, (part) => encodeURI(part));
+}
+
 function formatDestination(dest: string, qs: string): string {
   const qIndex = dest.indexOf("?");
   const rawDestPath = qIndex >= 0 ? dest.slice(0, qIndex) : dest;
   const destQuery = qIndex >= 0 ? dest.slice(qIndex + 1) : "";
-  const encodedPath = encodeURI(rawDestPath);
+  const encodedPath = encodeDestinationPath(rawDestPath);
 
   const queryParts: string[] = [];
   if (destQuery.length > 0) {

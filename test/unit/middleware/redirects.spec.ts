@@ -932,6 +932,52 @@ describe("redirect middleware", () => {
       .expect("Location", "/destination?%");
   });
 
+  it("does not double-encode percent-encoded reserved characters in path captures", async () => {
+    const app = connect()
+      .use(superstaticSetup)
+      .use(
+        redirect({
+          redirects: [
+            {
+              source: "/u/:id",
+              destination: "/users/:id",
+              type: 301,
+            },
+            {
+              regex: "/r/(.+)",
+              destination: "/users/:1",
+              type: 301,
+            },
+          ],
+        }),
+      );
+
+    await request(app)
+      .get("/u/user%40example.com")
+      .expect(301)
+      .expect("Location", "/users/user%40example.com");
+    await request(app)
+      .get("/u/c%2B%2B")
+      .expect(301)
+      .expect("Location", "/users/c%2B%2B");
+    await request(app)
+      .get("/u/a%3Fb")
+      .expect(301)
+      .expect("Location", "/users/a%3Fb");
+    await request(app)
+      .get("/u/a%20b")
+      .expect(301)
+      .expect("Location", "/users/a%20b");
+    await request(app)
+      .get("/u/%C4%87")
+      .expect(301)
+      .expect("Location", "/users/%C4%87");
+    await request(app)
+      .get("/r/a%2Fb%40c")
+      .expect(301)
+      .expect("Location", "/users/a%2Fb%40c");
+  });
+
   it("does not double-encode already percent-encoded query parameters", async () => {
     const app = connect()
       .use(superstaticSetup)
