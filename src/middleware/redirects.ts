@@ -56,10 +56,7 @@ function formatExternalUrl(u: string): string {
 // %40 or %2F encoded, so running encodeURI over them again would turn %40
 // into %2540. Everything else still goes through encodeURI.
 function encodeDestinationPath(path: string): string {
-  return path
-    .split(/(%[0-9A-Fa-f]{2})/)
-    .map((part, i) => (i % 2 === 1 ? part : encodeURI(part)))
-    .join("");
+  return path.replace(/[^%]+|%(?![0-9A-Fa-f]{2})/g, (part) => encodeURI(part));
 }
 
 function formatDestination(dest: string, qs: string): string {
