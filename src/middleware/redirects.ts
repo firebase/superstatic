@@ -64,8 +64,11 @@ function formatDestination(
   const qIndex = dest.indexOf("?");
   let rawDestPath = qIndex >= 0 ? dest.slice(0, qIndex) : dest;
   const destQuery = qIndex >= 0 ? dest.slice(qIndex + 1) : "";
-  if (!isExternalTemplate && rawDestPath.startsWith("//")) {
-    rawDestPath = `/${rawDestPath.replace(/^\/+/, "")}`;
+  if (
+    !isExternalTemplate &&
+    (rawDestPath.startsWith("//") || /^https?:\/\//i.test(rawDestPath))
+  ) {
+    rawDestPath = `/${rawDestPath.replace(/^(?:https?:\/)?\/+/i, "")}`;
   }
   const encodedPath = encodeURI(rawDestPath);
 
