@@ -80,15 +80,13 @@ function matcher(configHeaders: Header[]): (url: string) => HeaderValue[] {
 
 function extractPathname(url?: string): string {
   const rawUrl = url ?? "/";
-  let rawPath: string;
+  let rawPath = rawUrl.split(/[?#]/, 1)[0] ?? "";
   if (ABSOLUTE_URI_RE.test(rawUrl)) {
     try {
       rawPath = new URL(rawUrl).pathname;
     } catch {
-      rawPath = rawUrl.split(/[?#]/, 1)[0] ?? "";
+      // Fall back to split path on invalid URL.
     }
-  } else {
-    rawPath = rawUrl.split(/[?#]/, 1)[0] ?? "";
   }
 
   let decodedPath = rawPath;
