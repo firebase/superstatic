@@ -24,6 +24,7 @@ import {
   NextFunction,
 } from "connect";
 import { ServerResponse } from "node:http";
+import * as path from "node:path";
 import onHeaders from "on-headers";
 
 import { Configuration, Header } from "../config";
@@ -79,15 +80,27 @@ function matcher(configHeaders: Header[]): (url: string) => HeaderValue[] {
 
 function extractPathname(url?: string): string {
   const rawUrl = url ?? "/";
+  let rawPath: string;
   if (ABSOLUTE_URI_RE.test(rawUrl)) {
     try {
-      return slasher(new URL(rawUrl).pathname);
+      rawPath = new URL(rawUrl).pathname;
     } catch {
-      // Fall through to raw path splitting.
+      rawPath = rawUrl.split(/[?#]/, 1)[0] ?? "";
     }
+  } else {
+    rawPath = rawUrl.split(/[?#]/, 1)[0] ?? "";
   }
-  const rawPath = rawUrl.split(/[?#]/, 1)[0] ?? "";
-  return slasher(rawPath === "" ? "/" : rawPath);
+
+  let decodedPath = rawPath;
+  try {
+    decodedPath = decodeURI(rawPath);
+  } catch {
+    // Keep raw path when percent-encoding is malformed.
+  }
+
+  const slashed = slasher(decodedPath === "" ? "/" : decodedPath);
+  const normalized = path.posix.normalize(slashed);
+  return slasher(normalized);
 }
 
 /**

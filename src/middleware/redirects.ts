@@ -41,6 +41,11 @@ type Responder = import("../responder");
 interface RedirectResult {
   readonly type: number;
   readonly destination: string;
+  readonly isExternalTemplate: boolean;
+}
+
+function isExternalTemplateDestination(dest: string): boolean {
+  return /^https?:\/\//i.test(dest);
 }
 
 function formatExternalUrl(u: string): string {
@@ -51,10 +56,17 @@ function formatExternalUrl(u: string): string {
   return isUrl(cleaned) ? cleaned : u;
 }
 
-function formatDestination(dest: string, qs: string): string {
+function formatDestination(
+  dest: string,
+  qs: string,
+  isExternalTemplate: boolean,
+): string {
   const qIndex = dest.indexOf("?");
-  const rawDestPath = qIndex >= 0 ? dest.slice(0, qIndex) : dest;
+  let rawDestPath = qIndex >= 0 ? dest.slice(0, qIndex) : dest;
   const destQuery = qIndex >= 0 ? dest.slice(qIndex + 1) : "";
+  if (!isExternalTemplate && rawDestPath.startsWith("//")) {
+    rawDestPath = `/${rawDestPath.replace(/^\/+/, "")}`;
+  }
   const encodedPath = encodeURI(rawDestPath);
 
   const queryParts: string[] = [];
@@ -97,13 +109,15 @@ class Redirect {
   }
 
   test(pathname: string, qs = ""): RedirectResult | undefined {
+    const isExternalTemplate = isExternalTemplateDestination(this.destination);
     const params = this.extractParams(pathname);
     if (params && this.compileDestination) {
       try {
         const dest = this.compileDestination(params);
         return {
           type: this.type,
-          destination: formatDestination(dest, qs),
+          destination: formatDestination(dest, qs, isExternalTemplate),
+          isExternalTemplate,
         };
       } catch {
         return undefined;
@@ -111,7 +125,12 @@ class Redirect {
     } else if (this.matchesPattern(pathname)) {
       return {
         type: this.type,
-        destination: formatDestination(this.destination, qs),
+        destination: formatDestination(
+          this.destination,
+          qs,
+          isExternalTemplate,
+        ),
+        isExternalTemplate,
       };
     }
     return undefined;
@@ -216,8 +235,11 @@ function redirects(
       return next(new Error("Responder middleware is not initialized"));
     }
 
-    // Remove leading slash of a url
-    const redirectUrl = formatExternalUrl(match.destination);
+    // Only promote to an external URL when the configured destination template
+    // itself is an external http(s) URL.
+    const redirectUrl = match.isExternalTemplate
+      ? formatExternalUrl(match.destination)
+      : match.destination;
 
     void res.superstatic.handle({
       redirect: redirectUrl,
