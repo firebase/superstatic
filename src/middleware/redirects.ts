@@ -45,7 +45,7 @@ interface RedirectResult {
 }
 
 function isExternalTemplateDestination(dest: string): boolean {
-  return /^https?:\/\//i.test(dest);
+  return /^https?:\/\//i.test(dest) || dest.startsWith("//");
 }
 
 function formatExternalUrl(u: string): string {
