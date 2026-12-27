@@ -45,7 +45,7 @@ interface RedirectResult {
 }
 
 function isExternalTemplateDestination(dest: string): boolean {
-  return /^https?:\/+/i.test(dest) || dest.startsWith("//");
+  return /^https?:[/\\]+/i.test(dest) || /^[/\\]{2}/.test(dest);
 }
 
 function formatExternalUrl(u: string): string {
@@ -65,7 +65,7 @@ function formatDestination(
   let rawDestPath = qIndex >= 0 ? dest.slice(0, qIndex) : dest;
   const destQuery = qIndex >= 0 ? dest.slice(qIndex + 1) : "";
   if (!isExternalTemplate) {
-    rawDestPath = rawDestPath.replace(/^(?:https?:\/*|\/{2,})/i, "/");
+    rawDestPath = rawDestPath.replace(/^(?:https?:[/\\]*|[/\\]{2,})/i, "/");
   }
   const encodedPath = encodeURI(rawDestPath);
 
