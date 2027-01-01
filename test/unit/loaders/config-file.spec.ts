@@ -24,6 +24,7 @@ import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import * as path from "node:path";
 import { expect } from "chai";
+import * as sinon from "sinon";
 
 import loadConfigFile from "../../../src/loaders/config-file";
 
@@ -42,6 +43,7 @@ describe("loading config files", () => {
   });
 
   afterEach(async () => {
+    sinon.restore();
     process.chdir(ROOT_DIR);
     await fs.rm(TMP_DIR, { recursive: true, force: true });
   });
@@ -158,7 +160,8 @@ describe("loading config files", () => {
     expect(config).to.eql({});
   });
 
-  it("returns an empty object when a JSON file is malformed", async () => {
+  it("warns about a malformed JSON file and returns an empty object", async () => {
+    const warn = sinon.stub(console, "warn");
     await fs.writeFile(
       path.join(TMP_DIR, "invalid.json"),
       "{not valid json",
@@ -168,6 +171,18 @@ describe("loading config files", () => {
     const config = loadConfigFile(".tmp/invalid.json");
 
     expect(config).to.eql({});
+    sinon.assert.calledOnceWithExactly(
+      warn,
+      'Ignoring ".tmp/invalid.json": invalid JSON.',
+    );
+  });
+
+  it("does not warn when looking up a filename or parsing inline JSON", () => {
+    const warn = sinon.stub(console, "warn");
+    loadConfigFile(".tmp/file.json");
+    loadConfigFile(".tmp/missing.json");
+    loadConfigFile('{"public":"app"}');
+    sinon.assert.notCalled(warn);
   });
 
   describe("automatic config discovery", () => {

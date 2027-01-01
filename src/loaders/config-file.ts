@@ -82,7 +82,7 @@ function loadConfigFile(
   if (resolvedFilename?.endsWith("json")) {
     try {
       const raw = fs.readFileSync(path.resolve(resolvedFilename), "utf8");
-      const parsed = parseJsonObject(raw);
+      const parsed = parseJsonObject(raw, resolvedFilename);
       if (parsed) {
         if ("hosting" in parsed) {
           config = isPlainObject(parsed.hosting) ? parsed.hosting : {};
@@ -102,16 +102,22 @@ function loadConfigFile(
  * Parses a JSON string into a plain object, returning `undefined` when
  * parsing fails or the JSON value is not a plain object.
  * @param raw JSON string to parse.
+ * @param filename File to warn about on parse errors. Inline strings may be paths.
  * @returns parsed plain object, or `undefined`.
  */
-function parseJsonObject(raw: string): Record<string, unknown> | undefined {
+function parseJsonObject(
+  raw: string,
+  filename?: string,
+): Record<string, unknown> | undefined {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (isPlainObject(parsed)) {
       return parsed;
     }
   } catch {
-    // Ignore invalid JSON.
+    if (filename) {
+      console.warn(`Ignoring "${filename}": invalid JSON.`);
+    }
   }
   return undefined;
 }
